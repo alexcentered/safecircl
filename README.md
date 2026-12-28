@@ -55,7 +55,7 @@ Local development does not need a separate database server. The app keeps data i
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Use **Explore the demo account** for a fictional household. Do not enter a real password.
+Open [http://localhost:3000](http://localhost:3000). Use **Explore the demo account** for a fictional household (Jordan Hale and trusted contacts). Do not enter a real password.
 
 ## Static GitHub Pages build (local)
 

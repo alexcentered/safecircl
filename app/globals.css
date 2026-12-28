@@ -95,7 +95,17 @@ ul { margin: 0; padding: 0; list-style: none; }
 .site-header .wrap { display: flex; align-items: center; gap: 16px; min-height: 64px; }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); font-weight: 750; }
 .brand svg { width: 28px; height: 28px; }
-.nav-toggle { margin-left: auto; background: none; border: 1px solid var(--ghost); color: var(--text); border-radius: 10px; width: 44px; height: 44px; cursor: pointer; }
+.nav-toggle {
+  margin-left: auto; display: grid; place-items: center;
+  background: none; border: 1px solid var(--ghost); color: var(--text);
+  border-radius: 10px; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; cursor: pointer;
+}
+.hamburger-icon {
+  display: grid; gap: 5px; width: 18px; pointer-events: none;
+}
+.hamburger-icon span {
+  display: block; height: 2px; width: 100%; border-radius: 99px; background: currentColor;
+}
 .site-nav { display: none; position: absolute; left: 0; right: 0; top: 64px; background: var(--bg-2); border-bottom: 1px solid var(--line); padding: 12px 20px 20px; }
 .site-nav.open { display: block; }
 .site-nav a { display: block; padding: 12px 0; text-decoration: none; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -156,7 +166,11 @@ section { padding: 64px 0; }
 .app-side button[aria-current="page"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
 .app-main { flex: 1; min-width: 0; }
 .app-top { position: sticky; top: 0; z-index: 30; display: flex; gap: 10px; align-items: center; padding: 10px 16px; background: rgba(18, 18, 20, 0.92); border-bottom: 1px solid var(--line); }
-.app-menu { display: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--ghost); background: var(--panel); color: var(--text); cursor: pointer; }
+.app-menu {
+  display: none; place-items: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  border-radius: 10px; border: 1px solid var(--ghost); background: var(--panel); color: var(--text);
+  padding: 0; cursor: pointer;
+}
 #view, .view { padding: 22px 16px 96px; max-width: 980px; width: 100%; }
 .page-head { margin-bottom: 18px; }
 .page-head h1 { font-size: clamp(1.6rem, 3vw, 2.1rem); margin: 0; }
@@ -241,11 +255,14 @@ body.nav-open .scrim { display: block; position: fixed; inset: 0; background: rg
   .nav-cta { flex-direction: row; margin: 0; align-items: center; }
 }
 @media (max-width: 800px) {
-  .app-menu { display: grid; place-items: center; }
-  .app-side { position: fixed; z-index: 50; top: 0; bottom: 0; left: 0; transform: translateX(-105%); overflow: auto; }
+  .app-menu { display: grid; }
+  .app-side {
+    position: fixed; z-index: 50; top: 0; bottom: 0; left: 0; width: min(288px, 86vw);
+    transform: translateX(-105%); overflow: auto; transition: transform 0.18s ease;
+  }
   body.nav-open .app-side { transform: none; }
   .bottom-nav {
-    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0;
+    display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0;
     background: var(--bg-2); border-top: 1px solid var(--line); z-index: 40; padding-bottom: env(safe-area-inset-bottom);
   }
   .bottom-nav button { min-height: 56px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 0.86rem; }

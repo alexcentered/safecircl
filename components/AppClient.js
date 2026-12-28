@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { channelLabel, formatPhone, hoursLater, PHASE_LABEL, titleCase } from "../lib/format.js";
 import { api, downloadExport, IS_STATIC_PREVIEW, withBase } from "../lib/api.js";
+import { getFocusable, trapFocusKeydown } from "../lib/menu.js";
+import HamburgerIcon from "./HamburgerIcon.js";
 
 const NAV = [
   ["home", "Home"],
@@ -91,6 +93,9 @@ export default function AppClient() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [navOpen, setNavOpen] = useState(false);
+  const [phoneNav, setPhoneNav] = useState(false);
+  const menuButtonRef = useRef(null);
+  const sideRef = useRef(null);
   const [pending, setPending] = useState(false);
   const [booting, setBooting] = useState(true);
   const [bootMessage, setBootMessage] = useState(
@@ -195,8 +200,38 @@ export default function AppClient() {
   }, []);
 
   useEffect(() => {
+    const media = window.matchMedia("(max-width: 800px)");
+    const sync = () => setPhoneNav(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
     document.body.classList.toggle("nav-open", navOpen);
   }, [navOpen]);
+
+  useEffect(() => {
+    if (!navOpen || !phoneNav) return undefined;
+    const side = sideRef.current;
+    const previouslyFocused = document.activeElement;
+    const items = getFocusable(side);
+    (items[0] || side)?.focus?.();
+    function onKey(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setNavOpen(false);
+        return;
+      }
+      trapFocusKeydown(event, side);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (menuButtonRef.current) menuButtonRef.current.focus();
+      else if (previouslyFocused && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
+    };
+  }, [navOpen, phoneNav]);
 
   function note(message) {
     setToast(message);
@@ -298,16 +333,35 @@ export default function AppClient() {
           : "Demo. Messages, calls, and payments are simulated. Nothing is sent to a carrier or charged."}
       </div>
       <div className="app-shell">
-        <aside className="app-side" id="app-more" aria-label="App">
+        <aside
+          className="app-side"
+          id="app-more"
+          ref={sideRef}
+          aria-label="App"
+          tabIndex={-1}
+          aria-hidden={phoneNav && !navOpen ? true : undefined}
+          inert={phoneNav && !navOpen ? true : undefined}
+        >
           <a className="brand" href={withBase("/")}><img src={withBase("/icon.svg")} alt="" width="28" height="28" /> SafeCircl</a>
           <p className="muted who"><strong style={{ color: "var(--text)", display: "block" }}>{account.first_name} {account.last_name}</strong>{account.is_demo ? "Sample account" : account.email}</p>
           {NAV.map(([id, label]) => (
             <button key={id} type="button" aria-current={view === id ? "page" : undefined} onClick={() => openView(id)}>{label}</button>
           ))}
         </aside>
-        <div className="scrim" onClick={() => setNavOpen(false)} />
+        <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
         <div className="app-main">
           <div className="app-top">
+            <button
+              ref={menuButtonRef}
+              className="app-menu"
+              type="button"
+              aria-label="Menu"
+              aria-expanded={navOpen}
+              aria-controls="app-more"
+              onClick={() => setNavOpen((open) => !open)}
+            >
+              <HamburgerIcon />
+            </button>
             <strong>{NAV.find((item) => item[0] === view)?.[1] || "Home"}</strong>
           </div>
           <div className="view" id="main">
@@ -328,7 +382,6 @@ export default function AppClient() {
           {[["home", "Home"], ["checkin", "Check in"], ["circle", "Circle"], ["settings", "Settings"]].map(([id, label]) => (
             <button key={id} type="button" aria-current={view === id ? "page" : undefined} onClick={() => openView(id)}>{label}</button>
           ))}
-          <button type="button" aria-expanded={navOpen} aria-controls="app-more" onClick={() => setNavOpen(!navOpen)}>More</button>
         </nav>
       ) : null}
       <div className="sr-only" aria-live="polite">{toast}</div>

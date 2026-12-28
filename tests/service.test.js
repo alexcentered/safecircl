@@ -41,8 +41,22 @@ test("check-in is idempotent and a miss escalates only to opted-in contacts by t
   assert.equal(sms.includes("+12025550174"), false);
   const priyaEmail = messages.filter((row) => row.channel === "email" && row.recipient === "priya.shah.demo@example.com");
   assert.equal(priyaEmail.length, 0);
-  const jordanEmail = messages.filter((row) => row.channel === "email" && row.recipient === "jordan.ellis.demo@example.com");
-  assert.ok(jordanEmail.length >= 1);
+  const alexEmail = messages.filter((row) => row.channel === "email" && row.recipient === "alex.rivera.demo@example.com");
+  assert.ok(alexEmail.length >= 1);
+});
+
+test("bootstrap renames an older Maya demo household to Jordan Hale", async () => {
+  const demo = await service.startDemo();
+  await sql(
+    `update accounts set first_name = 'Maya', last_name = 'Chen', gender = 'woman', notes = ''
+     where id = $1`,
+    [demo.account.id],
+  );
+  const state = await service.bootstrap(await service.getAccount(demo.account.id));
+  assert.equal(state.account.first_name, "Jordan");
+  assert.equal(state.account.last_name, "Hale");
+  assert.equal(state.account.gender, "");
+  assert.match(state.greeting, /Jordan/);
 });
 
 test("contact consent is personal, and STOP suppresses later texts", async () => {
@@ -147,7 +161,8 @@ test("safety page stays closed until release, then export and deletion work", as
   const released = await service.safetyByToken(page[0].share_token);
   assert.equal(released.page.title, "Sunday dinner");
   const exported = await service.exportAccount(await service.getAccount(account.id));
-  assert.equal(exported.profile.first_name, "Maya");
+  assert.equal(exported.profile.first_name, "Jordan");
+  assert.equal(exported.profile.last_name, "Hale");
   await service.deleteAccount(await service.getAccount(account.id));
   assert.equal(await service.getAccount(account.id), null);
 });
@@ -221,13 +236,13 @@ test("a repeated acknowledgement does not text the circle again", async () => {
   const demo = await service.startDemo();
   const account = await service.getAccount(demo.account.id);
   const contacts = await sql("select * from contacts where account_id = $1", [account.id]);
-  const jordan = contacts.find((row) => row.first_name === "Jordan");
+  const alex = contacts.find((row) => row.first_name === "Alex");
   const priya = contacts.find((row) => row.first_name === "Priya");
   await service.submitContactConsent(priya.consent_token, { agree: true, smsConsent: true });
   await service.previewMiss(account);
-  const first = await service.acknowledge(jordan.status_token);
+  const first = await service.acknowledge(alex.status_token);
   assert.equal(first.ok, true);
-  const second = await service.acknowledge(jordan.status_token);
+  const second = await service.acknowledge(alex.status_token);
   assert.equal(second.ok, true);
   assert.equal(second.duplicate, true);
   const texts = await sql("select id from messages where account_id = $1 and related_kind = 'ack'", [account.id]);
@@ -256,17 +271,17 @@ test("notice text is limited and pending contacts are not notified", async () =>
   assert.equal(notices.some((row) => row.body.includes("please call everyone now")), false);
   assert.equal(notices.some((row) => row.recipient === "priya.shah.demo@example.com"), false);
   assert.equal(notices.some((row) => row.recipient === "+12025550174"), false);
-  assert.ok(notices.some((row) => row.recipient === "+12025550148" || row.recipient === "jordan.ellis.demo@example.com"));
+  assert.ok(notices.some((row) => row.recipient === "+12025550148" || row.recipient === "alex.rivera.demo@example.com"));
 });
 
 test("a contact status link stays closed until that contact agrees", async () => {
   const demo = await service.startDemo();
   const contacts = await sql("select * from contacts where account_id = $1 order by sort_order", [demo.account.id]);
-  const jordan = contacts.find((row) => row.first_name === "Jordan");
+  const alex = contacts.find((row) => row.first_name === "Alex");
   const priya = contacts.find((row) => row.first_name === "Priya");
-  const open = await service.publicStatus(jordan.status_token);
+  const open = await service.publicStatus(alex.status_token);
   assert.equal(open.ok, true);
-  assert.equal(open.memberName, "Maya Chen");
+  assert.equal(open.memberName, "Jordan Hale");
   const closed = await service.publicStatus(priya.status_token);
   assert.equal(closed.ok, false);
   const ack = await service.acknowledge(priya.status_token);

@@ -71,7 +71,7 @@ async function demoFlow(viewport, label) {
   await page.getByRole("button", { name: "Hold for Emergency Help" }).scrollIntoViewIfNeeded();
   await shot(page, `pass3_${label}_demo_help`, { top: false });
 
-  if (viewport.width < 800) await page.getByRole("button", { name: "More", exact: true }).click();
+  if (viewport.width < 800) await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("button", { name: "If I miss" }).click();
   await page.getByRole("button", { name: "Preview a missed check-in" }).click();
   await page.getByText("An escalation is open.").waitFor();
@@ -93,7 +93,7 @@ async function demoFlow(viewport, label) {
   await shot(page, `pass3_${label}_consent_confirmed`);
 
   await page.goto(base + "/app", { waitUntil: "networkidle" });
-  if (viewport.width < 800) await page.getByRole("button", { name: "More", exact: true }).click();
+  if (viewport.width < 800) await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("button", { name: "Safety page" }).click();
   const safetyLink = page.getByRole("link", { name: "Open released page" });
   await safetyLink.waitFor();
