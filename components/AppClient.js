@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { channelLabel, formatPhone, hoursLater, PHASE_LABEL, titleCase } from "../lib/format.js";
+import { api, downloadExport, IS_STATIC_PREVIEW, withBase } from "../lib/api.js";
 
 const NAV = [
   ["home", "Home"],
@@ -69,17 +70,6 @@ const KIND_LABEL = {
   check_on_me: "Please check on me",
 };
 
-async function api(path, options = {}) {
-  const response = await fetch(path, {
-    credentials: "same-origin",
-    headers: { "content-type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
-  const data = await response.json().catch(() => ({ ok: false, errors: ["The server did not respond."] }));
-  if (response.status === 401) data.expired = true;
-  return data;
-}
-
 function fmt(value, timeZone) {
   if (!value) return "Not set";
   return new Intl.DateTimeFormat(undefined, {
@@ -102,6 +92,7 @@ export default function AppClient() {
   const [toast, setToast] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const [booting, setBooting] = useState(true);
   const loadId = useRef(0);
 
   async function refresh() {
@@ -119,11 +110,16 @@ export default function AppClient() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      setBooting(true);
       if (params.get("demo") === "1") {
         const started = await api("/api/auth/demo", { method: "POST", body: "{}" });
         if (!started.ok && !cancelled) setError(started.errors?.[0] || "Could not open the demo.");
       }
       if (!cancelled) await refresh();
+      if (!cancelled) {
+        setBooting(false);
+        window.scrollTo(0, 0);
+      }
     })();
     const timer = setInterval(() => { refresh(); }, 30000);
     return () => { cancelled = true; clearInterval(timer); };
@@ -171,8 +167,12 @@ export default function AppClient() {
     return () => window.removeEventListener("online", flush);
   }, []);
 
+  if (booting && !state) {
+    return <main id="main" className="gate"><div className="card auth-card"><p className="eyebrow">SafeCircl</p><h1>Loading…</h1><p className="muted">{IS_STATIC_PREVIEW ? "Preparing the browser preview. The first open can take a few seconds." : "Loading your SafeCircl session."}</p></div></main>;
+  }
+
   if (!state) {
-    return <AuthScreen mode={authMode} setMode={setAuthMode} error={error} setError={setError} onDone={refresh} />;
+    return <AuthScreen mode={authMode} setMode={setAuthMode} error={error} setError={setError} onDone={async () => { setBooting(true); await refresh(); setBooting(false); window.scrollTo(0, 0); }} />;
   }
 
   const account = state.account;
@@ -185,10 +185,14 @@ export default function AppClient() {
 
   return (
     <>
-      <div className="demo-banner">Demo. Messages, calls, and payments are simulated. Nothing is sent to a carrier or charged.</div>
+      <div className="demo-banner">
+        {IS_STATIC_PREVIEW
+          ? "Browser preview. Data stays on this device. Messages, calls, and payments are simulated. Check-ins and escalation only run while this page is open."
+          : "Demo. Messages, calls, and payments are simulated. Nothing is sent to a carrier or charged."}
+      </div>
       <div className="app-shell">
         <aside className="app-side" id="app-more" aria-label="App">
-          <a className="brand" href="/"><img src="/icon.svg" alt="" width="28" height="28" /> SafeCircl</a>
+          <a className="brand" href={withBase("/")}><img src={withBase("/icon.svg")} alt="" width="28" height="28" /> SafeCircl</a>
           <p className="muted who"><strong style={{ color: "var(--text)", display: "block" }}>{account.first_name} {account.last_name}</strong>{account.is_demo ? "Sample account" : account.email}</p>
           {NAV.map(([id, label]) => (
             <button key={id} type="button" aria-current={view === id ? "page" : undefined} onClick={() => openView(id)}>{label}</button>
@@ -252,6 +256,13 @@ function AuthScreen({ mode, setMode, error, setError, onDone }) {
         <p className="eyebrow">SafeCircl</p>
         <h1>{mode === "signup" ? "Create your account." : mode === "login" ? "Welcome back." : mode === "forgot" || mode === "forgot-sent" ? "Reset your password." : "Choose a new password."}</h1>
         <p className="muted">This demo uses sample data. Messages, calls, and payments are simulated.</p>
+        {IS_STATIC_PREVIEW ? (
+          <div className="preview-notice" role="note">
+            <p><strong>Browser preview.</strong> Everything stays in this browser. Nothing is sent to an outside service.</p>
+            <p>Do not use a real password or real personal details. Passwords are hashed on this device and never stored as plain text.</p>
+            <p>Check-ins and missed-check-in escalation only run while this page stays open in this browser.</p>
+          </div>
+        ) : null}
         {mode === "forgot" || mode === "forgot-sent" ? <p className="muted">This preview cannot send a real email, so a password-reset code is never shown here. If you are signed in, change the password in Settings. You can also explore the demo account.</p> : null}
         {mode === "forgot-sent" ? <p role="status">If that email has an account, a reset would be sent to it. No code was delivered, and none is displayed.</p> : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
@@ -300,11 +311,11 @@ function AuthScreen({ mode, setMode, error, setError, onDone }) {
             <div className="auth-consents">
               <label className="check-row">
                 <input name="acceptTerms" type="checkbox" required />
-                <span>I agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</span>
+                <span>I agree to the <a href={withBase("/terms")}>Terms</a> and <a href={withBase("/privacy")}>Privacy Policy</a>.</span>
               </label>
               <label className="check-row">
                 <input name="smsOptIn" type="checkbox" />
-                <span>Optional: text me check-in reminders from SafeCircl, operated by KeysToMyWishes.com LLC. Message frequency varies. Msg & data rates may apply. Reply HELP for help or STOP to opt out. See <a href="/sms-terms">SMS Terms</a>. This is not required to create an account.</span>
+                <span>Optional: text me check-in reminders from SafeCircl, operated by KeysToMyWishes.com LLC. Message frequency varies. Msg & data rates may apply. Reply HELP for help or STOP to opt out. See <a href={withBase("/sms-terms")}>SMS Terms</a>. This is not required to create an account.</span>
               </label>
             </div>
           ) : null}
@@ -322,7 +333,7 @@ function AuthScreen({ mode, setMode, error, setError, onDone }) {
           {mode === "login" ? <button className="btn btn-ghost" type="button" onClick={() => setMode("signup")}>Create an account</button> : <button className="btn btn-ghost" type="button" onClick={() => { setError(""); setMode("login"); }}>Log in</button>}
           {mode === "login" ? <button className="btn btn-ghost" type="button" onClick={() => setMode("forgot")}>Forgot password</button> : null}
         </div>
-        <p className="auth-links"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a> · <a href="/sms-terms">SMS Terms</a></p>
+        <p className="auth-links"><a href={withBase("/privacy")}>Privacy Policy</a> · <a href={withBase("/terms")}>Terms</a> · <a href={withBase("/sms-terms")}>SMS Terms</a></p>
         <p className="disclaimer">SafeCircl does not replace 911. In an emergency, call your local emergency number.</p>
       </div>
     </div>
@@ -580,8 +591,8 @@ function Circle({ state, send, note }) {
             <button className="btn btn-ghost" type="button" onClick={() => send("/api/contact/move", { id: contact.id, direction: 1 })}>Later</button>
             <button className="btn btn-ghost" type="button" onClick={() => setEditing(contact.id)}>Edit</button>
             <button className="btn btn-ghost" type="button" onClick={async () => { const result = await send("/api/contact/invite", { id: contact.id }); if (result.ok) note("Invitation recorded by email. No text was sent."); }}>Send invitation</button>
-            <a className="btn btn-ghost" href={`/consent/${contact.consent_token}`}>Open consent form</a>
-            {contact.consent_status === "opted_in" || contact.email_consent ? <a className="btn btn-ghost" href={`/status/${contact.status_token}`}>Contact status page</a> : null}
+            <a className="btn btn-ghost" href={withBase(`/consent/${contact.consent_token}`)}>Open consent form</a>
+            {contact.consent_status === "opted_in" || contact.email_consent ? <a className="btn btn-ghost" href={withBase(`/status/${contact.status_token}`)}>Contact status page</a> : null}
             <button className="btn btn-ghost" type="button" onClick={() => send("/api/contact/delete", { id: contact.id })}>Remove</button>
           </div>
           {editing === contact.id ? <ContactForm send={send} note={note} contact={contact} onSaved={() => setEditing(null)} /> : null}
@@ -772,7 +783,7 @@ function Safety({ state, send, note }) {
     <>
       <div className="page-head"><p className="eyebrow">Secure Safety Page</p><h1>Shared only if you miss a check-in.</h1></div>
       {!state.plan.safetyPages ? <p>Safety pages are included with Plus and Family.</p> : null}
-      {page ? <p>Status: {page.released_at && !page.revoked_at ? "Released" : "Private"} {page.released_at ? <a href={`/safety/${page.share_token}`}>Open released page</a> : null}</p> : null}
+      {page ? <p>Status: {page.released_at && !page.revoked_at ? "Released" : "Private"} {page.released_at ? <a href={withBase(`/safety/${page.share_token}`)}>Open released page</a> : null}</p> : null}
       <form className="card" onSubmit={submit}>
         <label className="fld"><span>Title</span><input name="title" defaultValue={page?.title || ""} required /></label>
         <label className="fld"><span>Event details</span><textarea name="eventDetails" defaultValue={page?.event_details || ""} /></label>
@@ -840,7 +851,7 @@ function Plans({ state, send, note }) {
       <p>Status: {state.account.cancel_at_period_end ? "Cancels at the end of the period" : "Active"}{state.account.plan_renews_at ? ` · Renews ${fmt(state.account.plan_renews_at, state.timezone)}` : ""}</p>
       <p className="muted">Plus is $5.99/month or $59.99/year. Family is $12.99/month or $129.99/year. Plans renew until you cancel. Checkout here is a demo.</p>
       <p className="fine">{state.memberDisclosure}</p>
-      <label className="check-row plan-consent"><input type="checkbox" checked={smsOptIn} onChange={(e) => setSms(e.target.checked)} /><span>Optional: text me check-in reminders. Leave unchecked to buy with texts off. See <a href="/sms-terms">SMS Terms</a>.</span></label>
+      <label className="check-row plan-consent"><input type="checkbox" checked={smsOptIn} onChange={(e) => setSms(e.target.checked)} /><span>Optional: text me check-in reminders. Leave unchecked to buy with texts off. See <a href={withBase("/sms-terms")}>SMS Terms</a>.</span></label>
       <div className="btn-row">
         <button className="btn btn-primary" type="button" onClick={() => buy("plus", "monthly")}>Plus $5.99 monthly</button>
         <button className="btn btn-ghost" type="button" onClick={() => buy("plus", "yearly")}>Plus $59.99 yearly</button>
@@ -848,7 +859,7 @@ function Plans({ state, send, note }) {
         <button className="btn btn-ghost" type="button" onClick={() => buy("family", "yearly")}>Family $129.99 yearly</button>
         <button className="btn btn-ghost" type="button" onClick={() => send("/api/plan/cancel", {})}>Cancel plan</button>
       </div>
-      <p className="fine"><a href="/terms">Terms</a> · <a href="/privacy">Privacy Policy</a></p>
+      <p className="fine"><a href={withBase("/terms")}>Terms</a> · <a href={withBase("/privacy")}>Privacy Policy</a></p>
     </>
   );
 }
@@ -901,7 +912,7 @@ function Settings({ state, send, note }) {
         }}>
           <h2>Text reminders</h2>
           <p>{state.memberDisclosure}</p>
-          <p className="fine"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a> · <a href="/sms-terms">SMS Terms</a></p>
+          <p className="fine"><a href={withBase("/privacy")}>Privacy Policy</a> · <a href={withBase("/terms")}>Terms</a> · <a href={withBase("/sms-terms")}>SMS Terms</a></p>
           <label className="check-row"><input name="smsAgree" type="checkbox" /><span>I agree to receive SafeCircl texts at {account.phone ? formatPhone(account.phone, account.phone_country) : "a number I add to my profile"}.</span></label>
           <div className="btn-row">
             <button className="btn btn-primary" type="submit">Agree to texts</button>
@@ -989,20 +1000,24 @@ function Settings({ state, send, note }) {
       <div className="card" style={{ marginTop: 16 }}>
         <h2>Your data</h2>
         <div className="btn-row">
-          <a className="btn btn-ghost" href="/api/export">Download my data</a>
+          <button className="btn btn-ghost" type="button" onClick={async () => {
+            const result = await downloadExport();
+            if (result.ok) note("Download started.");
+            else note((result.errors || ["Could not download your data."]).join(" "));
+          }}>Download my data</button>
           <button className="btn btn-ghost" type="button" onClick={async () => {
             if (!confirm("Delete this account and stop its check-ins?")) return;
             const result = await api("/api/account/delete", { method: "POST", body: "{}" });
-            if (result.ok) location.href = "/";
+            if (result.ok) location.href = withBase("/");
           }}>Delete account</button>
           <button className="btn btn-ghost" type="button" onClick={async () => {
             if (!confirm("Log out of SafeCircl?")) return;
             await api("/api/auth/logout", { method: "POST", body: "{}" });
-            location.href = "/app";
+            location.href = withBase("/app");
           }}>Log out</button>
         </div>
       </div>
-      <p className="policy-links"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a> · <a href="/sms-terms">SMS Terms</a></p>
+      <p className="policy-links"><a href={withBase("/privacy")}>Privacy Policy</a> · <a href={withBase("/terms")}>Terms</a> · <a href={withBase("/sms-terms")}>SMS Terms</a></p>
     </>
   );
 }
@@ -1014,7 +1029,7 @@ function Help() {
       <h1>SafeCircl help</h1>
       <p>Does this replace 911? No. In an emergency, call your local emergency number.</p>
       <p>Contacts do not need the app. They opt in on their own form before texts are sent.</p>
-      <p><a href="/support">Support</a> · <a href="/faq">FAQ</a></p>
+      <p><a href={withBase("/support")}>Support</a> · <a href={withBase("/faq")}>FAQ</a></p>
     </div>
   );
 }

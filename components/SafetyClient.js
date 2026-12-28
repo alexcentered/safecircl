@@ -1,12 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { api } from "../lib/api.js";
+import { useResolvedToken } from "./TokenPage.js";
 
-export default function SafetyClient({ token }) {
+function SafetyBody() {
+  const token = useResolvedToken();
   const [info, setInfo] = useState(null);
   useEffect(() => {
-    fetch(`/api/public/safety/${token}`).then((r) => r.json()).then(setInfo);
+    if (!token) return undefined;
+    let cancelled = false;
+    (async () => {
+      const data = await api(`/api/public/safety/${token}`);
+      if (!cancelled) setInfo(data);
+    })();
+    return () => { cancelled = true; };
   }, [token]);
+
+  if (!token) {
+    return (
+      <main id="main" className="wrap" style={{ padding: "48px 20px" }}>
+        <p role="alert">This link is missing a token.</p>
+      </main>
+    );
+  }
+
   return (
     <main id="main" className="wrap" style={{ padding: "48px 20px" }}>
       <p className="eyebrow">Secure Safety Page</p>
@@ -23,5 +41,13 @@ export default function SafetyClient({ token }) {
         </article>
       ) : <p>{info?.errors?.[0] || "Loading…"}</p>}
     </main>
+  );
+}
+
+export default function SafetyClient() {
+  return (
+    <Suspense fallback={<main id="main" className="wrap" style={{ padding: "48px 20px" }}><p>Loading…</p></main>}>
+      <SafetyBody />
+    </Suspense>
   );
 }

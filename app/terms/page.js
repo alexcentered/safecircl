@@ -1,5 +1,6 @@
 import SiteHeader from "../../components/SiteHeader";
 import SiteFooter from "../../components/SiteFooter";
+import { withBase } from "../../lib/base-path.js";
 
 export const metadata = { title: "Terms · SafeCircl" };
 
@@ -16,7 +17,7 @@ export default function TermsPage() {
         <h2>Not an emergency service</h2>
         <p>SafeCircl does not replace 911 or emergency services. In an emergency, call your local emergency number. SafeCircl is not a monitoring center and does not promise that anyone was reached unless delivery is confirmed.</p>
         <h2>Texts</h2>
-        <p>Text messages are optional. See the <a href="/sms-terms">SMS Terms</a>. You can use SafeCircl without agreeing to texts.</p>
+        <p>Text messages are optional. See the <a href={withBase("/sms-terms")}>SMS Terms</a>. You can use SafeCircl without agreeing to texts.</p>
         <h2>Plans</h2>
         <p>Free, Plus, and Family are described on the Pricing page. Paid plans renew until cancelled. The price, billing period, and renewal terms are shown before checkout. In this demo, checkout is simulated and no charge is made. Cancel from Plan in the app.</p>
         <h2>Acceptable use</h2>

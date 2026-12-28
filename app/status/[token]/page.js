@@ -1,6 +1,11 @@
 import StatusClient from "../../../components/StatusClient";
 
-export default async function StatusPage({ params }) {
-  const { token } = await params;
-  return <StatusClient token={token} />;
+export const metadata = { title: "Check-in status · SafeCircl" };
+
+export function generateStaticParams() {
+  return [{ token: "-" }];
+}
+
+export default function StatusPage() {
+  return <StatusClient />;
 }

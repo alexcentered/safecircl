@@ -1,22 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { PHASE_LABEL, titleCase } from "../lib/format.js";
+import { api } from "../lib/api.js";
+import { useResolvedToken } from "./TokenPage.js";
 
-export default function StatusClient({ token }) {
+function StatusBody() {
+  const token = useResolvedToken();
   const [info, setInfo] = useState(null);
   const [message, setMessage] = useState("");
 
   async function load() {
-    const data = await fetch(`/api/public/status/${token}`).then((r) => r.json());
+    if (!token) return;
+    const data = await api(`/api/public/status/${token}`);
     setInfo(data);
   }
   useEffect(() => { load(); }, [token]);
 
   async function ack() {
-    const data = await fetch(`/api/public/status/${token}/ack`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((r) => r.json());
+    const data = await api(`/api/public/status/${token}/ack`, { method: "POST", body: "{}" });
     setMessage(data.ok ? "Thanks. The other contacts can see that you are checking on them." : (data.errors || []).join(" "));
     load();
+  }
+
+  if (!token) {
+    return (
+      <main id="main" className="wrap" style={{ padding: "48px 20px" }}>
+        <p role="alert">This link is missing a token.</p>
+      </main>
+    );
   }
 
   return (
@@ -34,5 +46,13 @@ export default function StatusClient({ token }) {
         </div>
       ) : <p>{info?.errors?.[0] || "Loading…"}</p>}
     </main>
+  );
+}
+
+export default function StatusClient() {
+  return (
+    <Suspense fallback={<main id="main" className="wrap" style={{ padding: "48px 20px" }}><p>Loading…</p></main>}>
+      <StatusBody />
+    </Suspense>
   );
 }

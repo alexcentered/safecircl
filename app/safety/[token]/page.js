@@ -1,6 +1,11 @@
 import SafetyClient from "../../../components/SafetyClient";
 
-export default async function SafetyPage({ params }) {
-  const { token } = await params;
-  return <SafetyClient token={token} />;
+export const metadata = { title: "Safety page · SafeCircl" };
+
+export function generateStaticParams() {
+  return [{ token: "-" }];
+}
+
+export default function SafetyPage() {
+  return <SafetyClient />;
 }

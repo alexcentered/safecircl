@@ -49,6 +49,15 @@ ul { margin: 0; padding: 0; list-style: none; }
 .eyebrow { display: inline-block; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.8rem; }
 .accent { color: var(--accent); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.preview-notice {
+  margin: 0 0 1rem;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.preview-notice p { margin: 0 0 0.55em; color: var(--text); font-size: 0.95rem; }
+.preview-notice p:last-child { margin-bottom: 0; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;

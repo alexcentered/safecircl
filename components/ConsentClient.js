@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { formatPhone } from "../lib/format.js";
+import { api, withBase } from "../lib/api.js";
+import { useResolvedToken } from "./TokenPage.js";
 
-export default function ConsentClient({ token }) {
+function ConsentBody() {
+  const token = useResolvedToken();
   const [info, setInfo] = useState(null);
   const [sms, setSms] = useState(false);
   const [email, setEmail] = useState(false);
@@ -11,19 +14,31 @@ export default function ConsentClient({ token }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`/api/public/consent/${token}`).then((r) => r.json()).then(setInfo);
+    if (!token) return undefined;
+    let cancelled = false;
+    (async () => {
+      const data = await api(`/api/public/consent/${token}`);
+      if (!cancelled) setInfo(data);
+    })();
+    return () => { cancelled = true; };
   }, [token]);
 
   async function submit(agree) {
     setError("");
-    const response = await fetch(`/api/public/consent/${token}`, {
+    const data = await api(`/api/public/consent/${token}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
       body: JSON.stringify({ agree, smsConsent: sms, emailConsent: email }),
     });
-    const data = await response.json();
     if (!data.ok) setError((data.errors || ["Could not save that choice."]).join(" "));
     else setDone(data.status);
+  }
+
+  if (!token) {
+    return (
+      <main id="main" className="wrap" style={{ padding: "48px 20px" }}>
+        <p role="alert">This link is missing a token.</p>
+      </main>
+    );
   }
 
   return (
@@ -36,7 +51,7 @@ export default function ConsentClient({ token }) {
         <div className="card">
           <p>{info.memberName} asked {info.contactName} to be a trusted contact. Adding you did not sign you up for texts or email notices.</p>
           <p>{info.disclosure}</p>
-          <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a> · <a href="/sms-terms">SMS Terms</a></p>
+          <p><a href={withBase("/privacy")}>Privacy Policy</a> · <a href={withBase("/terms")}>Terms</a> · <a href={withBase("/sms-terms")}>SMS Terms</a></p>
           <div className="auth-consents">
             {info.phone ? (
               <label className="check-row"><input type="checkbox" checked={sms} onChange={(e) => setSms(e.target.checked)} /><span>I agree to receive SafeCircl texts at {formatPhone(info.phone)}.</span></label>
@@ -60,5 +75,13 @@ export default function ConsentClient({ token }) {
         </div>
       ) : null}
     </main>
+  );
+}
+
+export default function ConsentClient() {
+  return (
+    <Suspense fallback={<main id="main" className="wrap" style={{ padding: "48px 20px" }}><p>Loading…</p></main>}>
+      <ConsentBody />
+    </Suspense>
   );
 }

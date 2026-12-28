@@ -1,5 +1,6 @@
 import SiteHeader from "../../components/SiteHeader";
 import SiteFooter from "../../components/SiteFooter";
+import { withBase } from "../../lib/base-path.js";
 
 export const metadata = { title: "Pricing · SafeCircl" };
 
@@ -21,7 +22,7 @@ export default function PricingPage() {
               <li>I’m OK notifications</li>
               <li>Standard and Simple modes</li>
             </ul>
-            <a className="btn btn-ghost" href="/app?start=signup">Start free</a>
+            <a className="btn btn-ghost" href={withBase("/app?start=signup")}>Start free</a>
           </article>
           <article className="price featured">
             <span className="tag">Popular</span>
@@ -33,7 +34,7 @@ export default function PricingPage() {
               <li>Up to 6 trusted contacts</li>
               <li>Secure Safety Pages and photos</li>
             </ul>
-            <a className="btn btn-primary" href="/app?start=signup">Choose Plus</a>
+            <a className="btn btn-primary" href={withBase("/app?start=signup")}>Choose Plus</a>
           </article>
           <article className="price">
             <h2>Family</h2>
@@ -44,7 +45,7 @@ export default function PricingPage() {
               <li>Up to 6 individual accounts</li>
               <li>Each person keeps their own circle</li>
             </ul>
-            <a className="btn btn-ghost" href="/app?start=signup">Choose Family</a>
+            <a className="btn btn-ghost" href={withBase("/app?start=signup")}>Choose Family</a>
           </article>
         </div>
         <p className="fine pricing-note">Paid plans renew until you cancel. You can cancel from Plan in the app. This demo does not take payment.</p>
