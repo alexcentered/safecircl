@@ -93,28 +93,97 @@ export default function AppClient() {
   const [navOpen, setNavOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [booting, setBooting] = useState(true);
+  const [bootMessage, setBootMessage] = useState(
+    IS_STATIC_PREVIEW
+      ? "Preparing the browser preview. The first open can take several seconds on a phone."
+      : "Loading your SafeCircl session.",
+  );
+  const [bootError, setBootError] = useState("");
   const loadId = useRef(0);
 
   async function refresh() {
     const id = ++loadId.current;
     const data = await api("/api/me");
     if (id !== loadId.current) return null;
+    if (data.storage && !data.ok) {
+      setBootError((data.errors || ["Could not start the browser preview."]).join(" "));
+      setState(null);
+      return null;
+    }
     if (data.expired || !data.ok) {
       setState(null);
       return null;
     }
+    setBootError("");
     setState(data);
     return data;
+  }
+
+  async function openDemo({ fromButton = false } = {}) {
+    setBooting(true);
+    setBootError("");
+    setError("");
+    setBootMessage(
+      fromButton
+        ? "Opening the sample household. This can take several seconds the first time while SafeCircl sets up storage in this browser."
+        : "Opening the sample household. Please keep this page open.",
+    );
+    const started = await api("/api/auth/demo", { method: "POST", body: "{}" });
+    if (!started.ok) {
+      setBootError((started.errors || ["Could not open the demo."]).join(" "));
+      setBooting(false);
+      return false;
+    }
+    const loaded = await refresh();
+    setBooting(false);
+    window.scrollTo(0, 0);
+    if (loaded && IS_STATIC_PREVIEW) {
+      try {
+        const { isBrowserDbEphemeral } = await import("../lib/db-browser.js");
+        if (isBrowserDbEphemeral()) {
+          note("This browser limited storage, so the preview may reset when you close the tab.");
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return Boolean(loaded);
+  }
+
+  async function retryBoot() {
+    setBootError("");
+    setBooting(true);
+    setBootMessage("Trying again…");
+    if (IS_STATIC_PREVIEW) {
+      try {
+        const { resetBrowserDb } = await import("../lib/db-browser.js");
+        await resetBrowserDb();
+      } catch {
+        // Continue and let the next open report a clearer error.
+      }
+    }
+    if (params.get("demo") === "1") {
+      await openDemo();
+      return;
+    }
+    await refresh();
+    setBooting(false);
   }
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setBooting(true);
+      setBootError("");
       if (params.get("demo") === "1") {
-        const started = await api("/api/auth/demo", { method: "POST", body: "{}" });
-        if (!started.ok && !cancelled) setError(started.errors?.[0] || "Could not open the demo.");
+        if (!cancelled) await openDemo();
+        return;
       }
+      setBootMessage(
+        IS_STATIC_PREVIEW
+          ? "Preparing the browser preview. The first open can take several seconds on a phone."
+          : "Loading your SafeCircl session.",
+      );
       if (!cancelled) await refresh();
       if (!cancelled) {
         setBooting(false);
@@ -167,12 +236,50 @@ export default function AppClient() {
     return () => window.removeEventListener("online", flush);
   }, []);
 
-  if (booting && !state) {
-    return <main id="main" className="gate"><div className="card auth-card"><p className="eyebrow">SafeCircl</p><h1>Loading…</h1><p className="muted">{IS_STATIC_PREVIEW ? "Preparing the browser preview. The first open can take a few seconds." : "Loading your SafeCircl session."}</p></div></main>;
+  if ((booting && !state) || bootError) {
+    return (
+      <BootScreen
+        message={bootMessage}
+        error={bootError}
+        onRetry={bootError ? retryBoot : null}
+        onBack={bootError ? () => { setBootError(""); setBooting(false); } : null}
+      />
+    );
   }
 
   if (!state) {
-    return <AuthScreen mode={authMode} setMode={setAuthMode} error={error} setError={setError} onDone={async () => { setBooting(true); await refresh(); setBooting(false); window.scrollTo(0, 0); }} />;
+    return (
+      <AuthScreen
+        mode={authMode}
+        setMode={setAuthMode}
+        error={error}
+        setError={setError}
+        onExploreDemo={() => openDemo({ fromButton: true })}
+        onAuth={async (path, body) => {
+          const showBoot = path.includes("signup") || path.includes("login");
+          if (showBoot) {
+            setBooting(true);
+            setBootError("");
+            setBootMessage(
+              IS_STATIC_PREVIEW
+                ? "Preparing browser storage and continuing…"
+                : "Continuing…",
+            );
+          }
+          const data = await api(path, { method: "POST", body: JSON.stringify(body) });
+          if (!data.ok) {
+            if (showBoot) setBooting(false);
+            if (data.storage) setBootError((data.errors || []).join(" "));
+            return data;
+          }
+          if (path.includes("forgot") || path.includes("reset")) return data;
+          await refresh();
+          setBooting(false);
+          window.scrollTo(0, 0);
+          return data;
+        }}
+      />
+    );
   }
 
   const account = state.account;
@@ -229,26 +336,65 @@ export default function AppClient() {
   );
 }
 
-function AuthScreen({ mode, setMode, error, setError, onDone }) {
+function BootScreen({ message, error, onRetry, onBack }) {
+  return (
+    <main id="main" className="gate">
+      <div className="card auth-card">
+        <p className="eyebrow">SafeCircl</p>
+        <h1>{error ? "Could not open the preview." : "Loading…"}</h1>
+        {error ? (
+          <>
+            <p className="error" role="alert">{error}</p>
+            <p className="muted">On iPhone, Private Browsing or Lockdown Mode can block the preview storage SafeCircl needs. Use a regular Safari tab, keep this page open, and try again.</p>
+            <div className="auth-actions">
+              {onRetry ? <button className="btn btn-primary" type="button" onClick={onRetry}>Try again</button> : null}
+              {onBack ? <button className="btn btn-ghost" type="button" onClick={onBack}>Back to log in</button> : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted" role="status">{message}</p>
+            <div className="boot-progress" aria-hidden="true"><span /></div>
+            {IS_STATIC_PREVIEW ? (
+              <p className="fine">Nothing is sent to a carrier. The sample household stays in this browser only.</p>
+            ) : null}
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function AuthScreen({ mode, setMode, error, setError, onAuth, onExploreDemo }) {
   const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
   async function submit(event) {
     event.preventDefault();
-    const form = new FormData(event.target);
-    const body = Object.fromEntries(form.entries());
-    body.remember = form.get("remember") === "on";
-    body.acceptTerms = form.get("acceptTerms") === "on";
-    body.smsOptIn = form.get("smsOptIn") === "on";
-    const path = mode === "signup" ? "/api/auth/signup" : mode === "forgot" ? "/api/auth/forgot" : mode === "reset" ? "/api/auth/reset" : "/api/auth/login";
-    const data = await api(path, { method: "POST", body: JSON.stringify(body) });
-    if (!data.ok) setError((data.errors || ["Could not continue."]).join(" "));
-    else if (mode === "forgot") { setError(""); setMode("forgot-sent"); }
-    else if (mode === "reset") { setMode("login"); setError("Password updated. Log in with the new password."); }
-    else await onDone();
+    setBusy(true);
+    setError("");
+    try {
+      const form = new FormData(event.target);
+      const body = Object.fromEntries(form.entries());
+      body.remember = form.get("remember") === "on";
+      body.acceptTerms = form.get("acceptTerms") === "on";
+      body.smsOptIn = form.get("smsOptIn") === "on";
+      const path = mode === "signup" ? "/api/auth/signup" : mode === "forgot" ? "/api/auth/forgot" : mode === "reset" ? "/api/auth/reset" : "/api/auth/login";
+      const data = await onAuth(path, body);
+      if (!data.ok) setError((data.errors || ["Could not continue."]).join(" "));
+      else if (mode === "forgot") { setError(""); setMode("forgot-sent"); }
+      else if (mode === "reset") { setMode("login"); setError("Password updated. Log in with the new password."); }
+    } finally {
+      setBusy(false);
+    }
   }
   async function demo() {
-    const data = await api("/api/auth/demo", { method: "POST", body: "{}" });
-    if (!data.ok) setError("Could not open the demo.");
-    else await onDone();
+    setBusy(true);
+    setError("");
+    try {
+      await onExploreDemo();
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <div className="gate">
@@ -320,13 +466,13 @@ function AuthScreen({ mode, setMode, error, setError, onDone }) {
             </div>
           ) : null}
           <div className="auth-actions">
-            <button className="btn btn-primary" type="submit">{mode === "signup" ? "Create account" : mode === "forgot" ? "Request a reset" : mode === "reset" ? "Save new password" : "Log in"}</button>
-            <button className="btn btn-ghost" type="button" onClick={demo}>Explore the demo account</button>
+            <button className="btn btn-primary" type="submit" disabled={busy}>{mode === "signup" ? "Create account" : mode === "forgot" ? "Request a reset" : mode === "reset" ? "Save new password" : "Log in"}</button>
+            <button className="btn btn-ghost" type="button" disabled={busy} onClick={demo}>{busy ? "Opening demo…" : "Explore the demo account"}</button>
           </div>
         </form>}
         {mode === "forgot-sent" ? (
           <div className="auth-actions">
-            <button className="btn btn-primary" type="button" onClick={demo}>Explore the demo account</button>
+            <button className="btn btn-primary" type="button" disabled={busy} onClick={demo}>{busy ? "Opening demo…" : "Explore the demo account"}</button>
           </div>
         ) : null}
         <div className="auth-switch">

@@ -58,6 +58,25 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .preview-notice p { margin: 0 0 0.55em; color: var(--text); font-size: 0.95rem; }
 .preview-notice p:last-child { margin-bottom: 0; }
+.boot-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  overflow: hidden;
+  margin: 18px 0 8px;
+}
+.boot-progress span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: boot-slide 1.2s ease-in-out infinite;
+}
+@keyframes boot-slide {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(280%); }
+}
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
