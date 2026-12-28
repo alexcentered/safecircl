@@ -53,7 +53,7 @@ test("contact consent is personal, and STOP suppresses later texts", async () =>
   assert.equal(denied.ok, false);
   const accepted = await service.submitContactConsent(priya.consent_token, { agree: true, smsConsent: true });
   assert.equal(accepted.status, "opted_in");
-  const stop = await service.handleInboundSms(priya.phone, "STOP");
+  const stop = await service.simulateInbound(await service.getAccount(demo.account.id), priya.phone, "STOP");
   assert.equal(stop.kind, "stop");
   const updated = await sql("select consent_status from contacts where id = $1", [priya.id]);
   assert.equal(updated[0].consent_status, "opted_out");
@@ -67,6 +67,31 @@ test("the demo inbound simulator cannot opt out a number from another account", 
   const allowed = await service.simulateInbound(account, account.phone, "HELP");
   assert.equal(allowed.ok, true);
   assert.match(allowed.reply, /HELP|help|information@safecircl.com/);
+
+  const other = await service.signup({
+    firstName: "Sam",
+    lastName: "Ortiz",
+    email: "sam.ortiz.demo@example.com",
+    phone: "2025550166",
+    phoneCountry: "+1",
+    password: "SafeHome1!",
+    confirm: "SafeHome1!",
+    acceptTerms: true,
+    smsOptIn: true,
+  });
+  assert.equal(other.ok, true);
+  const blocked = await service.simulateInbound(await service.getAccount(other.account.id), other.account.phone, "STOP");
+  assert.equal(blocked.ok, false);
+  await service.saveContact(account, {
+    firstName: "Sam",
+    lastName: "Ortiz",
+    phone: "2025550166",
+    phoneCountry: "+1",
+  });
+  const scoped = await service.simulateInbound(account, "+12025550166", "STOP");
+  assert.equal(scoped.ok, true);
+  const untouched = await service.getAccount(other.account.id);
+  assert.equal(untouched.sms_opt_in, true);
 });
 
 test("the demo household has a coherent weekly check-in history", async () => {
@@ -167,20 +192,20 @@ test("login and reset attempts lock after repeated failures", async () => {
     smsOptIn: false,
   });
   for (let i = 0; i < 8; i += 1) {
-    const failed = await service.login({ email: "morgan.lee.demo@example.com", password: "WrongPass1!" }, "test-login");
+    const failed = await service.login({ email: "morgan.lee.demo@example.com", password: "WrongPass1!" });
     assert.equal(failed.ok, false);
   }
-  const locked = await service.login({ email: "morgan.lee.demo@example.com", password: "SafeHome1!" }, "test-login");
+  const locked = await service.login({ email: "morgan.lee.demo@example.com", password: "SafeHome1!" });
   assert.equal(locked.limited, true);
 
-  await service.requestPasswordReset("morgan.lee.demo@example.com", "test-reset");
+  await service.requestPasswordReset("morgan.lee.demo@example.com");
   for (let i = 0; i < 5; i += 1) {
     const failed = await service.resetPassword({
       email: "morgan.lee.demo@example.com",
       code: "111111",
       password: "SafeHome2!",
       confirm: "SafeHome2!",
-    }, "test-reset");
+    });
     assert.equal(failed.ok, false);
   }
   const resetLocked = await service.resetPassword({
@@ -188,8 +213,37 @@ test("login and reset attempts lock after repeated failures", async () => {
     code: "111111",
     password: "SafeHome2!",
     confirm: "SafeHome2!",
-  }, "test-reset");
+  });
   assert.equal(resetLocked.limited, true);
+});
+
+test("a repeated acknowledgement does not text the circle again", async () => {
+  const demo = await service.startDemo();
+  const account = await service.getAccount(demo.account.id);
+  const contacts = await sql("select * from contacts where account_id = $1", [account.id]);
+  const jordan = contacts.find((row) => row.first_name === "Jordan");
+  const priya = contacts.find((row) => row.first_name === "Priya");
+  await service.submitContactConsent(priya.consent_token, { agree: true, smsConsent: true });
+  await service.previewMiss(account);
+  const first = await service.acknowledge(jordan.status_token);
+  assert.equal(first.ok, true);
+  const second = await service.acknowledge(jordan.status_token);
+  assert.equal(second.ok, true);
+  assert.equal(second.duplicate, true);
+  const texts = await sql("select id from messages where account_id = $1 and related_kind = 'ack'", [account.id]);
+  assert.equal(texts.length <= 1, true);
+});
+
+test("a repeated consent choice does not send another confirmation text", async () => {
+  const demo = await service.startDemo();
+  const contacts = await sql("select * from contacts where account_id = $1", [demo.account.id]);
+  const priya = contacts.find((row) => row.first_name === "Priya");
+  const first = await service.submitContactConsent(priya.consent_token, { agree: true, smsConsent: true });
+  assert.equal(first.status, "opted_in");
+  const second = await service.submitContactConsent(priya.consent_token, { agree: true, smsConsent: true });
+  assert.equal(second.ok, true);
+  const texts = await sql("select id from messages where account_id = $1 and related_kind = 'contact_confirm' and recipient = $2", [demo.account.id, priya.phone]);
+  assert.equal(texts.length, 1);
 });
 
 test("notice text is limited and pending contacts are not notified", async () => {

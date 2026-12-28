@@ -128,31 +128,33 @@ export async function GET(request, { params }) {
   return json({ ok: false, errors: ["Not found."] }, 404);
 }
 
-function clientKey(request) {
-  const forwarded = request.headers.get("x-forwarded-for") || "";
-  return forwarded.split(",")[0].trim() || "local";
-}
-
 export async function POST(request, { params }) {
   const slug = (await params).slug || [];
   const path = slug.join("/");
   if (!sameOriginWrite(request)) return json({ ok: false, errors: ["This request was blocked."] }, 403);
   const body = await readBody(request);
-  const client = clientKey(request);
 
-  if (path === "auth/signup") return withSession(await signup(body));
-  if (path === "auth/login") {
-    const result = await login(body, client);
+  if (path === "auth/signup") {
+    const result = await signup(body);
     if (!result.ok) return json(result, result.limited ? 429 : 400);
     return withSession(result);
   }
-  if (path === "auth/demo") return withSession(await startDemo());
+  if (path === "auth/login") {
+    const result = await login(body);
+    if (!result.ok) return json(result, result.limited ? 429 : 400);
+    return withSession(result);
+  }
+  if (path === "auth/demo") {
+    const result = await startDemo();
+    if (!result.ok) return json(result, result.limited ? 429 : 400);
+    return withSession(result);
+  }
   if (path === "auth/forgot") {
-    const reset = await requestPasswordReset(body.email, client);
+    const reset = await requestPasswordReset(body.email);
     return json(reset, reset.ok ? 200 : 429);
   }
   if (path === "auth/reset") {
-    const reset = await resetPassword(body, client);
+    const reset = await resetPassword(body);
     return json(reset, reset.ok ? 200 : reset.limited ? 429 : 400);
   }
 
@@ -165,11 +167,11 @@ export async function POST(request, { params }) {
 
   if (slug[0] === "public" && slug[1] === "consent" && slug[2]) {
     const result = await submitContactConsent(slug[2], body);
-    return json(result, result.ok ? 200 : 400);
+    return json(result, result.ok ? 200 : result.limited ? 429 : 400);
   }
   if (slug[0] === "public" && slug[1] === "status" && slug[2] && slug[3] === "ack") {
     const result = await acknowledge(slug[2]);
-    return json(result, result.ok ? 200 : 400);
+    return json(result, result.ok ? 200 : result.limited ? 429 : 400);
   }
   const gate = await requireAccount();
   if (gate.error) return gate.error;
