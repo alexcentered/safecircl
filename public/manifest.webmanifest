@@ -1,0 +1,12 @@
+{
+  "name": "SafeCircl",
+  "short_name": "SafeCircl",
+  "description": "Personal safety check-ins. One tap says you are OK.",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#121214",
+  "theme_color": "#121214",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
