@@ -32,11 +32,11 @@ test("STOP and HELP are recognized", () => {
 
 test("pending contacts are not emailed or shown a status page", () => {
   const pending = { first_name: "Priya", last_name: "Shah", phone: "+12025550174", email: "priya.shah.demo@example.com", consent_status: "pending", email_consent: false, notify_missed: true, sort_order: 1 };
-  const jordan = { first_name: "Jordan", last_name: "Ellis", phone: "+12025550148", email: "jordan.ellis.demo@example.com", consent_status: "opted_in", email_consent: true, notify_missed: true, sort_order: 2 };
+  const alex = { first_name: "Alex", last_name: "Rivera", phone: "+12025550148", email: "alex.rivera.demo@example.com", consent_status: "opted_in", email_consent: true, notify_missed: true, sort_order: 2 };
   assert.equal(canEmailContact(pending), false);
   assert.equal(contactAgreed(pending), false);
-  assert.equal(canEmailContact(jordan), true);
-  assert.equal(contactAgreed(jordan), true);
-  const reached = reachableContacts([pending, jordan], "missed");
-  assert.deepEqual(reached.map((c) => c.first_name), ["Jordan"]);
+  assert.equal(canEmailContact(alex), true);
+  assert.equal(contactAgreed(alex), true);
+  const reached = reachableContacts([pending, alex], "missed");
+  assert.deepEqual(reached.map((c) => c.first_name), ["Alex"]);
 });
