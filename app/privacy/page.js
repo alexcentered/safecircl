@@ -13,7 +13,7 @@ export default function PrivacyPage() {
         <p className="fine">Draft dated December 28, 2026. This is not legal advice.</p>
         <p>SafeCircl is operated by KeysToMyWishes.com LLC. This policy describes the SafeCircl check-in service.</p>
         <h2>What we collect</h2>
-        <p>Account details you enter, trusted-contact names and contact details, check-in history, optional location attached to a specific action, safety-page notes and photos you add, consent records, and plan status. This demo keeps the sample account and the details you enter. It does not send texts to a carrier.</p>
+        <p>Account details you enter, trusted-contact names and contact details, check-in history, optional location attached to a specific action, safety-page notes and photos you add, consent records, and plan status. This demo keeps the sample account and the details you enter. It does not send texts to a carrier. The GitHub Pages browser preview stores that data only in your browser; it is not uploaded to SafeCircl servers.</p>
         <h2>How we use it</h2>
         <p>To run check-ins, reminders, missed-check-in notices, support, security, and the plan you choose. Location is used only when you attach it to I’m OK, Check in, or Help.</p>
         <h2>Texts</h2>

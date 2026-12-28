@@ -1,3 +1,5 @@
+import { withBase } from "../lib/base-path.js";
+
 export default function SiteFooter() {
   return (
     <footer className="site-footer">
@@ -9,17 +11,17 @@ export default function SiteFooter() {
           </div>
           <div>
             <h2>Product</h2>
-            <a href="/how-it-works">How it works</a>
-            <a href="/pricing">Pricing</a>
-            <a href="/faq">FAQ</a>
-            <a href="/app">Open the app</a>
+            <a href={withBase("/how-it-works")}>How it works</a>
+            <a href={withBase("/pricing")}>Pricing</a>
+            <a href={withBase("/faq")}>FAQ</a>
+            <a href={withBase("/app")}>Open the app</a>
           </div>
           <div>
             <h2>Policies</h2>
-            <a href="/privacy">Privacy Policy</a>
-            <a href="/terms">Terms</a>
-            <a href="/sms-terms">SMS Terms</a>
-            <a href="/support">Support</a>
+            <a href={withBase("/privacy")}>Privacy Policy</a>
+            <a href={withBase("/terms")}>Terms</a>
+            <a href={withBase("/sms-terms")}>SMS Terms</a>
+            <a href={withBase("/support")}>Support</a>
           </div>
           <div>
             <h2>Contact</h2>

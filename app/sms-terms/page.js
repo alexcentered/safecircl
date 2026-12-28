@@ -1,5 +1,6 @@
 import SiteHeader from "../../components/SiteHeader";
 import SiteFooter from "../../components/SiteFooter";
+import { withBase } from "../../lib/base-path.js";
 
 export const metadata = { title: "SMS Terms · SafeCircl" };
 
@@ -19,7 +20,7 @@ export default function SmsTermsPage() {
         <h2>HELP and STOP</h2>
         <p>Reply HELP for help. Reply STOP, or STOPALL, UNSUBSCRIBE, CANCEL, END, or QUIT, to stop texts to that number. Consent is not a condition of purchase or of using the app.</p>
         <h2>Privacy</h2>
-        <p>Mobile numbers and consent records are not sold or shared with third parties for marketing. See the <a href="/privacy">Privacy Policy</a>.</p>
+        <p>Mobile numbers and consent records are not sold or shared with third parties for marketing. See the <a href={withBase("/privacy")}>Privacy Policy</a>.</p>
         <h2>Support</h2>
         <p>information@safecircl.com · 747-774-0966</p>
       </main>

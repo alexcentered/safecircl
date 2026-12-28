@@ -4,6 +4,20 @@ This is a product checklist for the preview in this repository. It is not legal 
 
 Legal entity, where a legal name is required: KeysToMyWishes.com LLC. Consumer brand: SafeCircl.
 
+## GitHub Pages browser preview
+
+The static site at `https://alexcentered.github.io/safecircl/` is a browser-only preview of the same product surface.
+
+| Preview limit | What that means for compliance |
+| --- | --- |
+| Data stays in the visitor’s browser storage | Nothing is sent to SafeCircl servers, a carrier, or another outside service from the Pages build |
+| Passwords are hashed in the browser | Sign-up and log-in screens warn visitors not to use a real password or real personal details; plain-text passwords are not stored |
+| Check-ins and escalation only while the page is open | Missed-check-in timers, grace reminders, and contact notices do not run in the background after the tab closes |
+| SMS, voice, email, and payments stay simulated | Demo inbox labeling still applies; no live message program runs from Pages |
+| Separate unchecked SMS opt-in and contact self-consent | Same forms and disclosures as the server preview, including Privacy, Terms, SMS Terms, and the emergency disclaimer |
+
+The local server app (`npm run dev` / `npm start`) remains available for development and a future real launch. Do not treat the Pages preview as a hosted backend or as certified emergency monitoring.
+
 ## Pricing choice
 
 Founding-member prices are Free $0, Plus $5.99/month or $59.99/year, and Family $12.99/month or $129.99/year. Free includes 1 trusted contact. Plus and Family include up to 6 trusted contacts.

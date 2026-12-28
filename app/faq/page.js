@@ -10,6 +10,7 @@ const FAQ = [
   ["Does SafeCircl track my location?", "No. Location is off by default. You can attach it to one I’m OK, check-in, or Help action."],
   ["Does this replace 911?", "No. In an emergency, call your local emergency number. SafeCircl is not a monitoring center and does not dispatch help."],
   ["Can I use it without texts?", "Yes. The app, plans, and email notices work with SMS turned off."],
+  ["What about the GitHub Pages preview?", "The public Pages build keeps your data in this browser only. Check-ins and missed-check-in steps only run while the page is open. Do not enter a real password or real personal details."],
 ];
 
 export default function FaqPage() {

@@ -85,7 +85,7 @@ async function demoFlow(viewport, label) {
   else await page.getByRole("button", { name: "My Circle" }).click();
   await shot(page, `pass3_${label}_circle`);
   const consent = await page.getByRole("link", { name: "Open consent form" }).nth(1).getAttribute("href");
-  await page.goto(base + consent, { waitUntil: "networkidle" });
+  await page.goto(new URL(consent, base).href, { waitUntil: "networkidle" });
   await shot(page, `pass3_${label}_consent_form`);
   await page.getByRole("checkbox", { name: /I agree to receive SafeCircl texts/ }).check();
   await page.getByRole("button", { name: /Agree to texts|Save my choices/ }).click();
@@ -98,7 +98,7 @@ async function demoFlow(viewport, label) {
   const safetyLink = page.getByRole("link", { name: "Open released page" });
   await safetyLink.waitFor();
   const href = await safetyLink.getAttribute("href");
-  await page.goto(base + href, { waitUntil: "networkidle" });
+  await page.goto(new URL(href, base).href, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Sunday dinner" }).waitFor();
   await shot(page, `pass3_${label}_safety_page`);
 
@@ -106,13 +106,13 @@ async function demoFlow(viewport, label) {
   if (viewport.width < 800) await page.getByRole("button", { name: "Settings", exact: true }).last().click();
   else await page.getByRole("button", { name: "Settings", exact: true }).click();
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download my data" }).click();
+  await page.getByRole("button", { name: "Download my data" }).click();
   await download;
   await page.getByRole("heading", { name: "Your data" }).scrollIntoViewIfNeeded();
   await shot(page, `pass3_${label}_export_ready`, { top: false });
   await page.getByRole("button", { name: "Delete account" }).click();
-  await page.waitForURL(base + "/");
-  await page.goto(base + "/app", { waitUntil: "networkidle" });
+  await page.waitForURL((url) => /\/(?:safecircl\/)?$/.test(url.pathname) || url.pathname.endsWith("/safecircl/"));
+  await page.goto(base.replace(/\/?$/, "/") + "app", { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Welcome back." }).waitFor();
   await shot(page, `pass3_${label}_deleted_login`);
   await context.close();

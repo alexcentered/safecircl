@@ -1,5 +1,6 @@
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
+import { withBase, IS_STATIC_PREVIEW } from "../lib/base-path.js";
 
 export default function HomePage() {
   return (
@@ -13,10 +14,14 @@ export default function HomePage() {
               <h1>Check in. <span className="accent">If you don’t, we start with you.</span></h1>
               <p className="lead">One tap says you are OK. A missed check-in texts you, then calls you, then the trusted contacts you put in order. No constant tracking. Only intentional messages.</p>
               <div className="btn-row">
-                <a className="btn btn-primary" href="/app?demo=1">Explore the demo</a>
-                <a className="btn btn-ghost" href="/how-it-works">How it works</a>
+                <a className="btn btn-primary" href={withBase("/app?demo=1")}>Explore the demo</a>
+                <a className="btn btn-ghost" href={withBase("/how-it-works")}>How it works</a>
               </div>
-              <p className="fine">Demo messages, calls, and payments are simulated. Nothing is sent to a carrier or charged.</p>
+              <p className="fine">
+                {IS_STATIC_PREVIEW
+                  ? "Browser preview on GitHub Pages. Data stays in your browser. Demo messages, calls, and payments are simulated."
+                  : "Demo messages, calls, and payments are simulated. Nothing is sent to a carrier or charged."}
+              </p>
             </div>
             <div className="device" aria-hidden="true">
               <div className="speaker" />
@@ -47,7 +52,7 @@ export default function HomePage() {
               <article className="card"><h3>2. Your circle, in order</h3><p className="muted">Reachable contacts hear from SafeCircl only after you have had a chance to answer.</p></article>
               <article className="card"><h3>3. Safety page, if you prepared one</h3><p className="muted">On Plus and Family, a private page opens only after a missed check-in. You can revoke the link.</p></article>
             </div>
-            <p style={{ marginTop: 24 }}><a className="btn btn-ghost" href="/pricing">See founding member pricing</a></p>
+            <p style={{ marginTop: 24 }}><a className="btn btn-ghost" href={withBase("/pricing")}>See founding member pricing</a></p>
           </div>
         </section>
         <section className="alt">
